@@ -172,6 +172,7 @@ export function ConfigField({
   if (selectOptions && FREE_INPUT_KEYS.has(schemaKey)) {
     return row(
       <ComboboxInput
+        aria-label={label}
         className={CONTROL_TEXT}
         onChange={onChange}
         optionLabels={optionLabels}

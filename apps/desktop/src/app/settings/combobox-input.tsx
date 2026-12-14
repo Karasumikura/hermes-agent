@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useRef, useState } from 'react'
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 
 import { Codicon } from '@/components/ui/codicon'
 import { Command, CommandItem, CommandItemCheck, CommandList } from '@/components/ui/command'
@@ -52,7 +52,8 @@ export function ComboboxInput({
   const anchorRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const commandRef = useRef<HTMLDivElement>(null)
-  const listId = useId()
+  const [listbox, setListbox] = useState<HTMLDivElement | null>(null)
+  const [activeOptionId, setActiveOptionId] = useState<string>()
 
   const query = value.trim().toLowerCase()
   const isExact = options.some(option => option.toLowerCase() === query)
@@ -60,6 +61,25 @@ export function ComboboxInput({
   const visible = query && !isExact ? options.filter(option => option.toLowerCase().includes(query)) : options
   // An empty menu is just a floating border; stay closed until something matches.
   const expanded = open && !disabled && visible.length > 0
+
+  // cmdk owns the rendered IDs and highlights, but focus stays on our input
+  // outside its tree. Expose the actual popup and highlighted row to that input.
+  useLayoutEffect(() => {
+    if (!listbox) {
+      setActiveOptionId(undefined)
+      return
+    }
+
+    const syncActiveOption = () => {
+      setActiveOptionId(listbox.querySelector('[role="option"][aria-selected="true"]')?.id)
+    }
+    const observer = new MutationObserver(syncActiveOption)
+
+    observer.observe(listbox, { attributeFilter: ['aria-selected'], childList: true, subtree: true })
+    syncActiveOption()
+
+    return () => observer.disconnect()
+  }, [listbox])
 
   const openList = (next: boolean) => {
     setOpen(next)
@@ -76,8 +96,9 @@ export function ComboboxInput({
       <PopoverAnchor asChild>
         <div className={cn('relative', className)} ref={anchorRef}>
           <Input
+            aria-activedescendant={expanded && active !== IDLE ? activeOptionId : undefined}
             aria-autocomplete="list"
-            aria-controls={expanded ? listId : undefined}
+            aria-controls={expanded ? listbox?.id : undefined}
             aria-expanded={expanded}
             aria-label={ariaLabel}
             className="w-full pr-7"
@@ -144,7 +165,7 @@ export function ComboboxInput({
         variant="menu"
       >
         <Command onValueChange={setActive} ref={commandRef} shouldFilter={false} value={active} variant="menu">
-          <CommandList id={listId}>
+          <CommandList ref={setListbox}>
             {visible.map(option => (
               <CommandItem
                 key={option}
