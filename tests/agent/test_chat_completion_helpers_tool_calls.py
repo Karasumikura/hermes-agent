@@ -22,6 +22,33 @@ def test_nameless_fragments_with_fresh_ids_stay_one_call():
     ) == [("terminal", '{"command": "ls"}')]
 
 
+def test_name_fragments_split_across_chunks_concatenate():
+    # Mistral-style gateways split function.name across deltas (#170599): the second
+    # fragment must extend the first instead of replacing it.
+    assert _calls(
+        ("c1", "todo_", ""),
+        ("c1", "list", '{"todos": []}'),
+    ) == [("todo_list", '{"todos": []}')]
+
+
+def test_repeated_complete_name_is_not_doubled():
+    # MiniMax via NVIDIA NIM resends the full name on every chunk (#5384): assignment
+    # (not concatenation) must still win for a repeated complete name.
+    assert _calls(
+        ("c1", "read_file", '{"path": '),
+        ("c1", "read_file", '"a.txt"}'),
+    ) == [("read_file", '{"path": "a.txt"}')]
+
+
+def test_cumulative_name_prefix_is_not_doubled():
+    # A provider that re-sends the growing prefix each chunk must not end up with
+    # "todo_todo_list".
+    assert _calls(
+        ("c1", "todo_", ""),
+        ("c1", "todo_list", '{"todos": []}'),
+    ) == [("todo_list", '{"todos": []}')]
+
+
 def test_same_name_fresh_id_splits_only_after_complete_arguments():
     # A name resent on each fragment continues the call (MiniMax); a same-name delta after
     # closed arguments is a second parallel call (Ollama), even when the first is only repairable
